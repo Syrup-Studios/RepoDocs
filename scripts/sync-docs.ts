@@ -466,7 +466,16 @@ async function syncSource(
   process.stdout.write(`Syncing ${source.name}...\n`);
   const parsed = parseRepositoryUrl(source.repository);
   const repository = { ...parsed, slug: source.slug };
-  const synced = await syncRepository(repository);
+  let synced: Awaited<ReturnType<typeof syncRepository>>;
+  try {
+    synced = await syncRepository(repository);
+  } catch (error) {
+    if (error instanceof Error && /could not read username|authentication failed|repository not found/i.test(error.message)) {
+      process.stderr.write(`Skipped ${source.name}: repository is private or unavailable.\n`);
+      return null;
+    }
+    throw error;
+  }
   let project: CachedProject;
   let cacheKey: string;
   try {

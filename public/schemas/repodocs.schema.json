@@ -103,6 +103,13 @@
         "minLength": 1
       }
     },
+    "customCss": {
+      "description": "Optional path to a custom CSS file inside docs/, relative to docs/. Defaults to docs/custom.css when present.",
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 200,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+\\.css$"
+    },
     "footer": {
       "type": "array",
       "items": {

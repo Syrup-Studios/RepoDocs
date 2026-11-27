@@ -182,6 +182,8 @@ export function DocumentationPage({
         repositoryFooter={projectFooterLinks(project)}
         editHref={repositoryFileHref(project.repositoryUrl, version.branch, page.sourcePath, "branch")}
         reportHref={repositoryIssuesHref(project.repositoryUrl)}
+        scopeId={project.slug}
+        projectCustomCss={version.customCss}
       />
       <SiteFooter name={site.name} />
     </div>

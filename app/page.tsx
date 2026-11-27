@@ -157,6 +157,8 @@ export default function HomePage({ documentation, selection, site }: { documenta
             commitRevision={docsPage.history.updatedRevision}
             sourceHref={repositoryFileHref(site.repository, docsVersion.sourceRevision, docsPage.sourcePath)}
             commitHref={repositoryCommitHref(site.repository, docsPage.history.updatedRevision)}
+            scopeId={docsProject.slug}
+            projectCustomCss={docsVersion.customCss}
           />
         ) : (
           <>

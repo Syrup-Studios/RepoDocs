@@ -43,6 +43,8 @@ export type RenderedDocumentation = {
   html: string;
   headings: Array<{ id: string; text: string; level: number }>;
   history: DocumentHistory;
+  classes?: string[];
+  customCss?: string;
 };
 
 export type CachedPage = RenderedDocumentation & {
@@ -66,6 +68,7 @@ export type CachedDocumentationVersion = {
   branch: string;
   sourceRevision: string;
   builtAt: string;
+  customCss?: string;
   locales: Record<string, CachedDocumentationLocale>;
 };
 
@@ -99,7 +102,7 @@ export type GeneratedDocumentation = {
 };
 
 export type ProjectIndexEntry = Omit<CachedProject, "versions"> & {
-  versions: Record<string, Omit<CachedDocumentationVersion, "locales"> & {
+  versions: Record<string, Omit<CachedDocumentationVersion, "locales" | "customCss"> & {
     locales: Record<string, Omit<CachedDocumentationLocale, "pages"> & {
       pages: Record<string, Pick<CachedPage, "path" | "title" | "description">>;
     }>;

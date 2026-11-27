@@ -6,7 +6,11 @@ export function projectIndexEntry(project: CachedProject): ProjectIndexEntry {
     versions: Object.fromEntries(Object.entries(project.versions).map(([id, version]) => [
       id,
       {
-        ...version,
+        id: version.id,
+        label: version.label,
+        branch: version.branch,
+        sourceRevision: version.sourceRevision,
+        builtAt: version.builtAt,
         locales: Object.fromEntries(Object.entries(version.locales).map(([code, locale]) => [
           code,
           {

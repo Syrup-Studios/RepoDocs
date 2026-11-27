@@ -166,7 +166,7 @@ async function copyDocumentationAssets(source: string, destination: string): Pro
     const destinationPath = path.join(destination, entry.name);
     if (entry.isDirectory()) {
       await copyDocumentationAssets(sourcePath, destinationPath);
-    } else if (entry.isFile() && !/\.mdx?$/i.test(entry.name)) {
+    } else if (entry.isFile() && !/\.(?:mdx?|css)$/i.test(entry.name)) {
       await copyFile(sourcePath, destinationPath);
     }
   }));
@@ -274,6 +274,7 @@ function projectDefaults(
     platforms: source.platforms,
     useReadmeFrontPage: source.useReadmeFrontPage,
     footerLinks: source.footerLinks,
+    customCss: null,
     versions: source.versions,
     defaultLocale: source.defaultLocale,
   };
@@ -339,6 +340,7 @@ async function compileVersion(
           assetBasePath: assetPublicPath,
           configuration,
           docsRelativeDirectory: translation.relativePath,
+          includeCustomCss: false,
           includeRootReadme: false,
           locale: translation.code,
           versionBranch: branch,
@@ -367,6 +369,7 @@ async function compileVersion(
     };
   }
 
+  const baseVersion = baseProject.versions[versionId];
   return {
     project: baseProject,
     version: {
@@ -374,7 +377,8 @@ async function compileVersion(
       label: versionLabel(versionId),
       branch,
       sourceRevision: revision,
-      builtAt: baseProject.versions[versionId].builtAt,
+      builtAt: baseVersion.builtAt,
+      ...(baseVersion.customCss ? { customCss: baseVersion.customCss } : {}),
       locales,
     },
   };
@@ -634,6 +638,7 @@ async function main(): Promise<void> {
       platforms: {},
       useReadmeFrontPage: false,
       footerLinks: [],
+      customCss: null,
       versions: {},
       defaultLocale: "en",
     },

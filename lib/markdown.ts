@@ -1,6 +1,29 @@
 import MarkdownIt from "markdown-it";
+import { parse as parseYaml } from "yaml";
 
 export type Heading = { id: string; text: string; level: number };
+
+const frontMatterPattern = /^---[^\S\r\n]*\r?\n([\s\S]*?)\r?\n---[^\S\r\n]*(?:\r?\n|$)/;
+
+export function extractFrontMatter(source: string): { attributes: Record<string, unknown> | null; body: string } {
+  const match = frontMatterPattern.exec(source);
+  if (!match) return { attributes: null, body: source };
+  const rawYaml = match[1];
+  const body = source.slice(match[0].length);
+  try {
+    const parsed = parseYaml(rawYaml) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { attributes: null, body };
+    }
+    return { attributes: parsed as Record<string, unknown>, body };
+  } catch (error) {
+    if (/^\s*(?:css|class)\s*:/m.test(rawYaml)) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`Invalid YAML front matter (${message}).`, { cause: error });
+    }
+    return { attributes: null, body };
+  }
+}
 
 type Highlight = (code: string, language: string) => string;
 

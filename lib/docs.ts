@@ -5,7 +5,16 @@ import hljs from "highlight.js";
 import { parse as parseYaml } from "yaml";
 import { validateClassification } from "@/lib/classification";
 import sanitizeHtml from "sanitize-html";
-import { createMarkdown, prepareMarkdown, slugifyHeading, type Heading } from "@/lib/markdown";
+import { createMarkdown, extractFrontMatter, prepareMarkdown, slugifyHeading, type Heading } from "@/lib/markdown";
+import {
+  compileCustomCss,
+  MAX_PAGE_CUSTOM_CSS_BYTES,
+  parseAuthorClassList,
+  parseCustomCssConfigPath,
+  parsePageCssPaths,
+  resolveDocsCssFile,
+  sanitizeHtmlClassAttribute,
+} from "@/lib/custom-css";
 import { parseFooterLinks } from "@/lib/footer";
 import {
   parseGameVersions,
@@ -37,6 +46,7 @@ export type ProjectConfiguration = {
   platforms: CachedProject["platforms"];
   useReadmeFrontPage: boolean;
   footerLinks: RepositoryFooterLink[];
+  customCss: string | null;
   versions: Record<string, string>;
   defaultLocale: string;
 };
@@ -45,6 +55,7 @@ export type DocumentationBuildOptions = {
   assetBasePath?: string;
   configuration?: ProjectConfiguration;
   docsRelativeDirectory?: string;
+  includeCustomCss?: boolean;
   includeRootReadme?: boolean;
   locale?: string;
   versionBranch?: string;
@@ -71,6 +82,7 @@ const projectConfigurationKeys = new Set([
   "defaultLocale",
   "versions",
   "footer",
+  "customCss",
 ]);
 
 export class MissingDocumentationError extends Error {
@@ -261,6 +273,9 @@ export async function readProjectConfiguration(
     footerLinks: parsed.footer === undefined
       ? compatibleDefaults.footerLinks
       : parseFooterLinks(parsed.footer, "footer in docs/repodocs.yml"),
+    customCss: parsed.customCss === undefined
+      ? compatibleDefaults.customCss
+      : parseCustomCssConfigPath(parsed.customCss, "customCss in docs/repodocs.yml"),
     versions,
     defaultLocale: rawDefaultLocale.toLowerCase().replaceAll("_", "-"),
   };
@@ -361,8 +376,9 @@ function configureMarkdown(
     return resolved.startsWith("../") ? source : publicAssetPath(resolved);
   };
   const sanitize = (html: string): string => sanitizeHtml(html, {
-    allowedTags: [...sanitizeHtml.defaults.allowedTags, "img"],
+    allowedTags: [...sanitizeHtml.defaults.allowedTags, "img", "details", "summary"],
     allowedAttributes: {
+      "*": ["class"],
       a: ["href", "name", "target", "rel"],
       img: ["src", "alt", "title", "width", "height", "loading"],
       p: [{ name: "align", values: ["left", "center", "right"] }],
@@ -375,6 +391,14 @@ function configureMarkdown(
       h6: [{ name: "align", values: ["left", "center", "right"] }],
     },
     transformTags: {
+      "*": (tagName, attributes) => {
+        if (attributes.class === undefined) return { tagName, attribs: attributes };
+        const sanitized = sanitizeHtmlClassAttribute(attributes.class);
+        const next = { ...attributes };
+        if (sanitized) next.class = sanitized;
+        else delete next.class;
+        return { tagName, attribs: next };
+      },
       a: (tagName, attributes) => {
         const href = attributes.href ? rewriteLink(attributes.href) : undefined;
         const external = href ? /^https?:\/\//i.test(href) : false;
@@ -685,6 +709,7 @@ export async function buildDocumentation(
     platforms: {},
     useReadmeFrontPage: false,
     footerLinks: [],
+    customCss: null,
     versions: {},
     defaultLocale: "en",
   },
@@ -758,6 +783,56 @@ export async function buildDocumentation(
   }
   const titles = new Map<string, string>();
   const pages: Record<string, CachedPage> = {};
+  const scopeSelector = `[data-repodocs-scope="${repository.slug}"]`;
+  const assetBasePath = options.assetBasePath ?? `/repository-assets/${repository.slug}`;
+
+  const compileCssFromDocs = async (baseRelativeDir: string, requestedPath: string, location: string): Promise<string> => {
+    const resolved = await resolveDocsCssFile(configurationDirectory, baseRelativeDir, requestedPath, location);
+    const cssSource = await readFile(resolved.absolutePath, "utf8");
+    return compileCustomCss(cssSource, {
+      scopeSelector,
+      filePath: path.posix.join("docs", resolved.relativePath),
+      docsDirectory: configurationDirectory,
+      cssRelativePath: resolved.relativePath,
+      assetBasePath,
+    });
+  };
+
+  let versionCustomCss: string | undefined;
+  if (options.includeCustomCss !== false) {
+    if (projectConfiguration.customCss) {
+      const compiled = await compileCssFromDocs("", projectConfiguration.customCss, "customCss in docs/repodocs.yml");
+      if (compiled) versionCustomCss = compiled;
+    } else {
+      let defaultCssExists = true;
+      try {
+        await lstat(path.join(configurationDirectory, "custom.css"));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") defaultCssExists = false;
+        else throw error;
+      }
+      if (defaultCssExists) {
+        const compiled = await compileCssFromDocs("", "custom.css", "docs/custom.css");
+        if (compiled) versionCustomCss = compiled;
+      }
+    }
+  }
+
+  const compilePageCss = async (frontMatter: Record<string, unknown> | null, baseRelativeDir: string, sourcePath: string): Promise<string | undefined> => {
+    const cssPaths = parsePageCssPaths(frontMatter?.css, `css in ${sourcePath}`);
+    if (!cssPaths.length) return undefined;
+    const compiledParts: string[] = [];
+    for (const cssPath of cssPaths) {
+      const compiled = await compileCssFromDocs(baseRelativeDir, cssPath, `css in ${sourcePath}`);
+      if (compiled) compiledParts.push(compiled);
+    }
+    const combined = compiledParts.join("\n");
+    if (Buffer.byteLength(combined, "utf8") > MAX_PAGE_CUSTOM_CSS_BYTES) {
+      throw new Error(`Combined page custom CSS in ${sourcePath} exceeds ${MAX_PAGE_CUSTOM_CSS_BYTES} bytes.`);
+    }
+    return combined || undefined;
+  };
+
   const markdown = createMarkdown((code, language): string => {
     if (language && hljs.getLanguage(language)) {
       return `<pre><code class="hljs language-${language}">${hljs.highlight(code, { language }).value}</code></pre>`;
@@ -772,8 +847,13 @@ export async function buildDocumentation(
     const source = await readFile(path.join(docsDirectory, file), "utf8");
     const sourcePath = path.posix.join(docsRelativeDirectory, file);
     const history = await readHistory(sourcePath);
-    const preparedSource = prepareMarkdown(source);
-    const title = pageTitle(source, file);
+    const { attributes: frontMatter, body: contentSource } = extractFrontMatter(source);
+    const pageClasses = parseAuthorClassList(frontMatter?.class, `class in ${sourcePath}`);
+    const relativeToDocs = path.posix.relative("docs", sourcePath);
+    const pageBaseDir = path.posix.dirname(relativeToDocs);
+    const pageCustomCss = await compilePageCss(frontMatter, pageBaseDir === "." ? "" : pageBaseDir, sourcePath);
+    const preparedSource = prepareMarkdown(contentSource);
+    const title = pageTitle(contentSource, file);
     const headings: Heading[] = [];
     configureMarkdown(
       markdown,
@@ -782,7 +862,7 @@ export async function buildDocumentation(
       pagePaths,
       headings,
       "docs",
-      options.assetBasePath ?? `/repository-assets/${repository.slug}`,
+      assetBasePath,
       path.posix.relative("docs", docsRelativeDirectory),
     );
     const pagePath = routePaths.get(file)!;
@@ -795,6 +875,8 @@ export async function buildDocumentation(
       html: markdown.render(preparedSource),
       headings: headings.filter((heading) => heading.level === 2 || heading.level === 3),
       history,
+      ...(pageClasses.length ? { classes: pageClasses } : {}),
+      ...(pageCustomCss ? { customCss: pageCustomCss } : {}),
     };
   }
 
@@ -815,7 +897,10 @@ export async function buildDocumentation(
 
     const source = await readFile(readmeFile, "utf8");
     const history = await readHistory("README.md");
-    const preparedSource = prepareMarkdown(source);
+    const { attributes: frontMatter, body: contentSource } = extractFrontMatter(source);
+    const pageClasses = parseAuthorClassList(frontMatter?.class, "class in README.md");
+    const pageCustomCss = await compilePageCss(frontMatter, "", "README.md");
+    const preparedSource = prepareMarkdown(contentSource);
     const headings: Heading[] = [];
     const rootPagePaths = new Map(pagePaths);
     for (const [file, pagePath] of pagePaths) rootPagePaths.set(path.posix.join("docs", file), pagePath);
@@ -826,16 +911,18 @@ export async function buildDocumentation(
       rootPagePaths,
       headings,
       "repository",
-      options.assetBasePath ?? `/repository-assets/${repository.slug}`,
+      assetBasePath,
     );
     pages[""] = {
       path: "",
       sourcePath: "README.md",
-      title: pageTitle(source, "README.md"),
+      title: pageTitle(contentSource, "README.md"),
       description: pageDescription(preparedSource),
       html: markdown.render(preparedSource),
       headings: headings.filter((heading) => heading.level === 2 || heading.level === 3),
       history,
+      ...(pageClasses.length ? { classes: pageClasses } : {}),
+      ...(pageCustomCss ? { customCss: pageCustomCss } : {}),
     };
   }
 
@@ -905,6 +992,7 @@ export async function buildDocumentation(
         branch: options.versionBranch ?? "default",
         sourceRevision: revision,
         builtAt,
+        ...(versionCustomCss ? { customCss: versionCustomCss } : {}),
         locales: { [locale]: localeDocumentation },
       },
     },

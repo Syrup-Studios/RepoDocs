@@ -59,8 +59,10 @@ export function DocumentationContent({
   repositoryFooter = [],
   editHref,
   reportHref,
+  scopeId,
+  projectCustomCss,
 }: {
-  page: RenderedDocumentation;
+  page: RenderedDocumentation & { path?: string };
   referenceDate: string;
   sourcePath: string;
   commitRevision: string;
@@ -70,13 +72,21 @@ export function DocumentationContent({
   repositoryFooter?: RepositoryFooterLink[];
   editHref?: string;
   reportHref?: string;
+  scopeId?: string;
+  projectCustomCss?: string;
 }) {
+  const customStyles = [projectCustomCss, page.customCss].filter(Boolean).join("\n");
+  const articleClassName = page.classes?.length ? `markdown-body ${page.classes.join(" ")}` : "markdown-body";
+
   return (
     <>
       <main className="docs-main">
-        <article className="markdown-body">
-          <div dangerouslySetInnerHTML={{ __html: page.html }} />
-        </article>
+        {customStyles && <style data-repodocs-custom-css={scopeId}>{customStyles}</style>}
+        <div className="markdown-scope" data-repodocs-scope={scopeId}>
+          <article className={articleClassName} data-page={page.path || "index"}>
+            <div dangerouslySetInnerHTML={{ __html: page.html }} />
+          </article>
+        </div>
         {repositoryName && repositoryFooter.length > 0 && (
           <nav className="repository-footer" aria-label={`${repositoryName} links`}>
             <strong>{repositoryName}</strong>

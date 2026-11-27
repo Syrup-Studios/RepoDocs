@@ -27,7 +27,7 @@ function compare(left: string, right: string): number {
   return left.localeCompare(right, "en", { sensitivity: "base", numeric: true });
 }
 
-function repositoryOwner(project: CachedProject): string {
+function repositoryOwner(project: Pick<CachedProject, "repositoryOwner" | "repositoryUrl">): string {
   if (project.repositoryOwner) return project.repositoryOwner;
   const parts = new URL(project.repositoryUrl).pathname.split("/").filter(Boolean);
   return parts[0] ?? "Unknown owner";

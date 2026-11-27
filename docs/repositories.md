@@ -99,6 +99,7 @@ A project that also publishes on ModdedMC can use `docs/sinytra-wiki.json` and t
 | `defaultLocale` | Language code for files directly inside `docs/`. The default is `en`. |
 | `platforms` | Project references for Modrinth and CurseForge. |
 | `versions` | Additional documentation version IDs mapped to Git branch names. |
+| `customCss` | Optional CSS file path inside `docs/` for repository-wide custom styling. Defaults to `docs/custom.css` when present. |
 | `footer` | Ordered links shown after each document and before its page metadata. |
 
 Set `name` and `summary` to let the source repository own the public project identity. The summary is plain text. It must fit on one line and cannot exceed 240 characters.

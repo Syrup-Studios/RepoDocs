@@ -131,6 +131,59 @@ Each documentation page shows:
 
 RepoDocs reads this data with `git log --follow`. It fetches the full history when an older cached clone is shallow. A Markdown file without Git history stops the build. Commit a new page before you publish it.
 
+## Custom CSS and per-page styling
+
+You can style your documentation content with custom CSS files inside `docs/`:
+
+- **Repository-wide stylesheet:** Create `docs/custom.css` to apply styles to all pages in that version, or set `customCss` in `docs/repodocs.yml` to a relative `.css` path inside `docs/`.
+- **Per-page styles and classes:** Add YAML front matter to any Markdown file with `css` (a `.css` path or list of up to 4 paths relative to that Markdown file inside `docs/`) and `class` (one or more CSS class names added to that page).
+- **Page attribute targeting:** Every rendered page sets `data-page` to the page path (or `"index"` for the landing page), so selectors like `[data-page="guide"] h1` target one page without extra classes.
+- **Custom HTML classes:** Safe HTML tags inside Markdown may carry `class` attributes. RepoDocs prefixes all author class names with `rdc-` in both HTML and compiled CSS selectors so they do not conflict with site classes.
+
+For example, in `docs/index.md`:
+
+```markdown
+---
+class: landing wide-cards
+css: ./landing.css
+---
+
+# Welcome
+
+<div class="callout-grid">
+  <div class="callout-card">First item</div>
+  <div class="callout-card">Second item</div>
+</div>
+```
+
+And in `docs/landing.css`:
+
+```css
+:root {
+  --brand-accent: #7cc4fa;
+}
+
+.landing h1 {
+  color: var(--brand-accent);
+}
+
+.callout-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+```
+
+### Custom CSS limits and security rules
+
+RepoDocs parses and rewrites all custom CSS during the build. Invalid or disallowed CSS stops the build.
+
+- **Scope:** Selectors are scoped inside your document body. You cannot style `html`, `body`, the site header, sidebar, table of contents, or footers. `:root` and `:scope` match only the root container of your page content.
+- **File limits:** Each CSS file must be a regular file inside `docs/` with a size up to 16 KiB. Combined per-page CSS must not exceed 32 KiB.
+- **At-rules:** Only `@media` rules with safe viewport and preference queries are allowed. `@import`, `@font-face`, and `@keyframes` are rejected.
+- **URLs and images:** External URLs and `data:` URIs are rejected. `url()` is allowed only on `background` and `background-image` and must point to a local `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, or `.avif` file inside `docs/`.
+- **Properties:** Safe typography, color, spacing, border, shadow, flex, grid, filter, transition, and table properties are allowed. `position`, `z-index`, `pointer-events`, `transform`, and `animation` are blocked.
+
 ## Next step
 
 [Build and deploy RepoDocs](operations.md).

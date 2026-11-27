@@ -11,7 +11,6 @@ import { DocumentationContent } from "@/components/documentation-content";
 import { DocumentationSearch } from "@/components/documentation-search";
 import { DocsNav } from "@/components/docs-nav";
 import { SiteFooter } from "@/components/site-footer";
-import { AccountMenu } from "@/components/account-menu";
 import {
   categoryLabel,
   directoryCategoryNames,
@@ -128,7 +127,6 @@ export default function HomePage({ documentation, selection, site }: { documenta
           <div className="docs-actions">
             <DocumentationSearch projects={projects} />
             <a className="header-repository" href={site.repository} target="_blank" rel="noreferrer"><Github size={20} /><span>{new URL(site.repository).pathname.replace(/^\//, "")}</span></a>
-            <AccountMenu />
           </div>
         </header>
 
@@ -206,7 +204,6 @@ export default function HomePage({ documentation, selection, site }: { documenta
         <nav aria-label="Main navigation"><a className="active" href="/#projects">Projects</a><a href="/#how-it-works">How it works</a></nav>
         <DocumentationSearch projects={projects} />
         <a className="header-repository" href={site.repository} target="_blank" rel="noreferrer"><Github size={19} /><span>Source</span></a>
-        <AccountMenu />
       </header>
 
       <main className="portal-main">

@@ -17,9 +17,6 @@ import {
 } from "@/lib/routes";
 import { defaultDocumentationContext } from "@/lib/documentation-context";
 import type { CachedProject, GeneratedDocumentationIndex } from "@/lib/types";
-import { DashboardPage } from "@/components/dashboard-page";
-import { AddRepositoryPage } from "@/components/add-repository-page";
-import { ManageRepositoryPage } from "@/components/manage-repository-page";
 
 function knownTypes(documentation: GeneratedDocumentationIndex): string[] {
   return [...new Set([
@@ -59,9 +56,6 @@ function pathParts(pathname: string): string[] {
 export function resolvePage(pathname: string, documentation: GeneratedDocumentationIndex, projectData?: CachedProject) {
   const siteDocumentation = defaultDocumentationContext(documentation.siteDocumentation);
   const parts = pathParts(pathname);
-  if (parts[0] === "dashboard" && (parts.length === 1 || (parts.length === 2 && ["add", "manage"].includes(parts[1])))) {
-    return { type: "dashboard" as const, addRepository: parts[1] === "add", manageRepository: parts[1] === "manage" };
-  }
   if (parts[0] === "docs") {
     const documentationPath = parts.slice(1).join("/");
     if (siteDocumentation.locale.pages[documentationPath]) {
@@ -114,7 +108,6 @@ export function resolvePage(pathname: string, documentation: GeneratedDocumentat
 export function pageMetadata(pathname: string, documentation: GeneratedDocumentationIndex, projectData?: CachedProject): { title: string; description: string; favicon: string | null } {
   const resolved = resolvePage(pathname, documentation, projectData);
   if (resolved.type === "project-loading") return { title: config.site.name, description: config.site.description, favicon: null };
-  if (resolved.type === "dashboard") return { title: `${resolved.addRepository ? "Add Repository" : "My Repositories"} · ${config.site.name}`, description: "Manage your repositories.", favicon: null };
   if (resolved.type === "home") {
     if (resolved.selection.infoPage === "docs") {
       const { locale } = defaultDocumentationContext(documentation.siteDocumentation);
@@ -155,14 +148,9 @@ export function pageMetadata(pathname: string, documentation: GeneratedDocumenta
   };
 }
 
-export function App({ pathname, search = "", documentation, projectData }: { pathname: string; search?: string; documentation: GeneratedDocumentationIndex; projectData?: CachedProject }) {
+export function App({ pathname, documentation, projectData }: { pathname: string; documentation: GeneratedDocumentationIndex; projectData?: CachedProject }) {
   const resolved = resolvePage(pathname, documentation, projectData);
   if (resolved.type === "project-loading") return null;
-  if (resolved.type === "dashboard") return resolved.manageRepository
-    ? <ManageRepositoryPage siteName={config.site.name} search={search} />
-    : resolved.addRepository
-      ? <AddRepositoryPage siteName={config.site.name} />
-      : <DashboardPage siteName={config.site.name} />;
   if (resolved.type === "home") return <HomePage documentation={documentation} selection={resolved.selection} site={config.site} />;
   if (resolved.type === "documentation") {
     return <DocumentationPage projects={documentation.projects} project={resolved.project} version={resolved.version} locale={resolved.locale} page={resolved.page} currentPath={resolved.currentPath} site={config.site} />;
@@ -176,9 +164,6 @@ export function staticPaths(documentation: GeneratedDocumentationIndex): string[
   );
   const paths = [
     "/",
-    "/dashboard/",
-    "/dashboard/add/",
-    "/dashboard/manage/",
     ...siteDocumentationPaths,
     "/projects/",
     "/mods/",

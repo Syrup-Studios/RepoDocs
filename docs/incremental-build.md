@@ -27,7 +27,7 @@ RepoDocs uses these cache paths under `.repodocs-cache/` by default:
 - `compiled/` holds per-project compiled data and copied assets. The manifest records a compiler fingerprint and each project key. Project keys include its repository identity, fetched revision for every version, registration fields, effective metadata, and compiler inputs. Entries are checked against hashes before use.
 - `prerender/` holds static HTML bodies indexed by route, a rendering key, and a body hash. The key includes the project data and route, relevant directory data, site data, and the frontend rendering source fingerprint. Missing, mismatched, or corrupt bodies are rendered again.
 
-The site build always assembles the current index, browser bundle, static route files, and `publication.json`. Reusing a cache entry does not decide whether a project is published. The Worker checks the deployed publication manifest and source revisions.
+The site build always assembles the current index, browser bundle, static route files, and `publication.json`.
 
 ## GitHub Actions behavior
 

@@ -48,8 +48,6 @@ jobs:
             repodocs-build-cache-v1-${{ runner.os }}-
 
       - name: Build site
-        env:
-          VITE_API_BASE_URL: ${{ vars.REPODOCS_API_ORIGIN }}
         run: bun run build:incremental
 
       - name: Validate complete site output

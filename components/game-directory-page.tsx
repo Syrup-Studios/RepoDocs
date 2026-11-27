@@ -1,6 +1,5 @@
 import { BookOpen, Github } from "lucide-react";
 import { DocumentationSearch } from "@/components/documentation-search";
-import { AccountMenu } from "@/components/account-menu";
 import { GroupedProjectList } from "@/components/grouped-project-list";
 import { SiteFooter } from "@/components/site-footer";
 import type { SiteConfig } from "@/lib/config";
@@ -43,7 +42,6 @@ export function GameDirectoryPage({
         <div className="docs-actions">
           <DocumentationSearch projects={searchProjects} />
           <a className="header-repository" href={site.repository} target="_blank" rel="noreferrer"><Github size={20} /><span>{repositoryName}</span></a>
-          <AccountMenu />
         </div>
       </header>
 

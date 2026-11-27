@@ -1,6 +1,6 @@
 # Platform architecture
 
-RepoDocs publishes a static React site to GitHub Pages. A Cloudflare Worker handles GitHub sign-in and repository management. GitHub is the source of truth for repository configuration and published content.
+RepoDocs publishes a static React site to GitHub Pages. GitHub is the source of truth for repository configuration and published content.
 
 ## Site build
 
@@ -23,16 +23,6 @@ Registration pull-request validation uses a clean build. It copies only changed 
 
 See [Incremental builds and deployment](incremental-build.md) for operator commands, cache rules, and failure handling.
 
-## Authentication and repository changes
-
-The static frontend calls the Worker API. The Worker uses D1 for sessions and operational request state. It stores GitHub credentials and tokens in the Worker, not in browser code or site files. Session mutations require the configured origin and CSRF token.
-
-Signed-in users can list public repositories they can access. Repository registration, edit, and removal require current GitHub admin access. The Worker creates pull requests for registration and config changes. A pull request does not mean a project is published. The site build writes `dist/publication.json`; its site and project source revisions identify the content in that deployment. The Worker reports `published` only when the deployed manifest confirms the project and source revision.
-
-The Worker refresh endpoint dispatches a site deployment for an already published project. It reports that the request was accepted; it does not report publication completion.
-
-See [Authentication Worker setup](auth-worker-operations.md) for Worker routes, D1 schema, secrets, and deployment operations.
-
 ## Build tools
 
 | Part | Role |
@@ -41,4 +31,3 @@ See [Authentication Worker setup](auth-worker-operations.md) for Worker routes, 
 | React, React DOM, and Vite | Build the browser application and prerender the static routes. |
 | Markdown-it, highlight.js, sanitize-html, and YAML | Parse, render, highlight, sanitize, and validate documentation. |
 | TypeScript and ESLint | Check application source and types. |
-| Cloudflare Workers and D1 | Run authentication and repository-management APIs. |

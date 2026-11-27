@@ -132,7 +132,7 @@ function ClientApplication({ documentation, initialProjects }: { documentation: 
   }, [location, documentation, loadedProjects]);
 
   const projectSlug = projectSlugFromPathname(location.pathname);
-  return <App pathname={location.pathname} search={location.search} documentation={documentation} projectData={projectSlug ? loadedProjects[projectSlug] : undefined} />;
+  return <App pathname={location.pathname} documentation={documentation} projectData={projectSlug ? loadedProjects[projectSlug] : undefined} />;
 }
 
 async function start(): Promise<void> {
